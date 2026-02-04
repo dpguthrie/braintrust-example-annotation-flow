@@ -20,16 +20,6 @@ def load_env() -> None:
     load_dotenv(find_dotenv(usecwd=True))
 
 
-def modal_secrets() -> list[modal.Secret]:
-    secrets = [modal.Secret.from_name("braintrust-secrets")]
-    env_path = os.path.join(os.path.dirname(__file__), ".env")
-    if os.path.exists(env_path):
-        secrets.append(modal.Secret.from_dotenv(env_path))
-    return secrets
-
-
-load_env()
-
 image = modal.Image.debian_slim().pip_install("braintrust", "fastapi")
 app = modal.App(APP_NAME)
 
@@ -78,9 +68,7 @@ def _flag_for_review(
     assignee_ids: list[str] | None,
 ) -> None:
     logger = braintrust.init_logger(project=project, async_flush=False)
-    review_list = {
-        DEFAULT_REVIEW_LIST: {"status": "PENDING", "sortOrder": time.time()}
-    }
+    review_list = {DEFAULT_REVIEW_LIST: {"status": "PENDING", "sortOrder": time.time()}}
     metadata: dict[str, Any] = {REVIEW_META_FIELD: review_list}
     merge_paths = [["metadata", REVIEW_META_FIELD]]
     if assignee_ids:
@@ -90,8 +78,8 @@ def _flag_for_review(
     logger.flush()
 
 
-@app.function(image=image, secrets=modal_secrets())
-@modal.web_endpoint(method="POST")
+@app.function(image=image, secrets=[modal.Secret.from_dotenv()])
+@modal.fastapi_endpoint(method="POST")
 async def score_zero(request: Request) -> dict[str, Any]:
     payload = await request.json()
     _verify_secret(request, payload)
@@ -107,8 +95,8 @@ async def score_zero(request: Request) -> dict[str, Any]:
     return {"status": "ok", "span_id": span_id}
 
 
-@app.function(image=image, secrets=modal_secrets())
-@modal.web_endpoint(method="POST")
+@app.function(image=image, secrets=[modal.Secret.from_dotenv()])
+@modal.fastapi_endpoint(method="POST")
 async def annotation_bad(request: Request) -> dict[str, Any]:
     payload = await request.json()
     _verify_secret(request, payload)
