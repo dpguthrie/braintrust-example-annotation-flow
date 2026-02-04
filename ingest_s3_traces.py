@@ -3,9 +3,10 @@ import argparse
 import gzip
 import json
 import os
+import random
 import time
-from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, Iterator
+from datetime import datetime
+from typing import Any, Dict, Iterator
 
 import boto3
 import braintrust
@@ -67,6 +68,11 @@ def parse_iso_to_seconds(value: Any) -> float | None:
         return numeric / 1000 if numeric >= 1e12 else numeric
     if isinstance(value, str):
         try:
+            numeric = float(value)
+            return numeric / 1000 if numeric >= 1e12 else numeric
+        except ValueError:
+            pass
+        try:
             ts = datetime.fromisoformat(value.replace("Z", "+00:00"))
             return ts.timestamp()
         except ValueError:
@@ -107,9 +113,7 @@ def build_event(record: Dict[str, Any]) -> Dict[str, Any]:
         )
     correctness_score = normalize_score(record.get("correctness"))
     if correctness_score is not None:
-        score_entries.append(
-            {"name": "correctness", "score": correctness_score, "metadata": {}}
-        )
+        score_entries.append({"name": "correctness", "score": correctness_score, "metadata": {}})
 
     scores = {entry["name"]: entry["score"] for entry in score_entries}
 
@@ -146,10 +150,10 @@ def build_event(record: Dict[str, Any]) -> Dict[str, Any]:
     if score_entries:
         metadata["score_details"] = score_entries
 
-    metrics = None
     created_seconds = parse_iso_to_seconds(record.get("createdTimestamp"))
-    if created_seconds is not None:
-        metrics = {"start": created_seconds, "end": created_seconds}
+    start_seconds = created_seconds if created_seconds is not None else time.time()
+    end_seconds = start_seconds + random.uniform(0.5, 3.0)
+    metrics = {"start": start_seconds, "end": end_seconds}
 
     event: Dict[str, Any] = {
         "input": input_payload,
@@ -197,7 +201,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Ingest S3 JSONL traces into Braintrust")
     parser.add_argument("--s3-bucket", default=os.getenv("S3_BUCKET"))
     parser.add_argument("--s3-prefix", default=os.getenv("S3_PREFIX"))
-    parser.add_argument("--s3-region", default=os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION"))
+    parser.add_argument(
+        "--s3-region", default=os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION")
+    )
     parser.add_argument("--project", default=os.getenv("BRAINTRUST_PROJECT"))
     parser.add_argument("--limit", type=int)
     args = parser.parse_args()

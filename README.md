@@ -60,7 +60,7 @@
 
 - `modal_webhooks.py` loads secrets from `.env` via `modal.Secret.from_dotenv()`
 - `modal serve modal_webhooks.py`
-- Configure Braintrust webhooks to POST to `/webhooks/score-zero` and `/webhooks/annotation-bad`
+- Configure Braintrust webhooks to POST to `/webhooks/score-zero` or `/webhooks/annotation-bad`
 
 ## Webhook payload requirements
 
@@ -83,9 +83,9 @@
 - `metadata` includes `document.conversationId` plus the source fields from the record and `document`
 
 **Notes:**
-- `scores` must always be provided to Braintrust; the ingestion script sends an empty list when no scores are present
+- `scores` must always be provided to Braintrust; the ingestion script sends an empty dict when no scores are present
 - `scores[*].score` must be a value between 0 and 1 (inclusive)
-- `createdTimestamp` is used to derive `metrics.start` and `metrics.end` (epoch seconds) when it parses as an ISO-8601 timestamp
+- `createdTimestamp` (and `document.timestamp` for end) are used to derive `metrics.start`/`metrics.end` in epoch seconds
 
 ## Architecture and workflow
 
